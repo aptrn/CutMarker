@@ -2,7 +2,7 @@
 	"name" : "CutMarker",
 	"version" : 1,
 	"creationdate" : 3810572918,
-	"modificationdate" : 3853050895,
+	"modificationdate" : 3853055361,
 	"viewrect" : [ -962.0, 289.0, 870.0, 1006.0 ],
 	"autoorganize" : 1,
 	"hideprojectwindow" : 0,
@@ -10,7 +10,7 @@
 	"autolocalize" : 0,
 	"contents" : 	{
 		"patchers" : 		{
-			"Example.maxpat" : 			{
+			"Main.maxpat" : 			{
 				"kind" : "patcher",
 				"local" : 1,
 				"toplevel" : 1
