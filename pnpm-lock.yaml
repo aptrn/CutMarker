@@ -8,36 +8,24 @@ importers:
 
   .:
     devDependencies:
-      '@aptrn/markovchain-ts':
-        specifier: ^0.0.1
-        version: 0.0.1
       '@aptrn/maxmsp-ts':
         specifier: ^0.0.1
         version: 0.0.1
-      '@not251/not251':
-        specifier: ^0.0.2
-        version: 0.0.2
       '@types/maxmsp':
-        specifier: ^1.0.13
-        version: 1.0.13
+        specifier: ^1.0.15
+        version: 1.0.15
       typescript:
         specifier: ^5.6.3
         version: 5.6.3
 
 packages:
 
-  '@aptrn/markovchain-ts@0.0.1':
-    resolution: {integrity: sha512-U954o5ysT6KmNSPhPPqNSN8OydWbY+KJFSUuD85ZWaR8JPdd3eCt2a5TQUPOgsJWNQ/4J19N+XWduqlV/hrzbA==}
-
   '@aptrn/maxmsp-ts@0.0.1':
     resolution: {integrity: sha512-JWX+n3ClyHxT9yaQ7aoAE4r0YODKCmwgGJkK5QLKzQ0LCzhTrBYNaE3HpEUnAulLeyULrvvvqyw23uWzF9Wpfw==}
     hasBin: true
 
-  '@not251/not251@0.0.2':
-    resolution: {integrity: sha512-44YixLj7e9gqKbC4nVMgWPp9YXzbKa2YnjZ3+tndiaWhlwNJChsw60Ly3LunfkmQGksAEVQhee8JPkSePObOYQ==}
-
-  '@types/maxmsp@1.0.13':
-    resolution: {integrity: sha512-lFIoNKOcO/8zaZTP8EbnHsO4ZevaevLRR/7kX1gxPgtld7vMGErhNvsgE5H/1DVX0aEqrqbkCRLW9U1b9hgt1Q==}
+  '@types/maxmsp@1.0.15':
+    resolution: {integrity: sha512-p2yhTP13jZIt2Bz5yGb/ovD/b+jkjRKuRmLb18LzTpwR1W6XeIBxjoiry15FvVE3Pi2nyo3IU6Ks+rQjUYCRfg==}
 
   chokidar@4.0.1:
     resolution: {integrity: sha512-n8enUVCED/KVRQlab1hr3MVpcVMvxtZjmEa956u+4YijlmQED223XMSYj2tLuKvr4jcCTzNNMpQDUer72MMmzA==}
@@ -54,15 +42,11 @@ packages:
 
 snapshots:
 
-  '@aptrn/markovchain-ts@0.0.1': {}
-
   '@aptrn/maxmsp-ts@0.0.1':
     dependencies:
       chokidar: 4.0.1
 
-  '@not251/not251@0.0.2': {}
-
-  '@types/maxmsp@1.0.13': {}
+  '@types/maxmsp@1.0.15': {}
 
   chokidar@4.0.1:
     dependencies:
