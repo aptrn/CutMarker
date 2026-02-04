@@ -2,6 +2,7 @@
 
 Import timestamp JSON files generated using [video-cut-marker](https://aptrn.github.io/video-cut-marker/) and automatically create markers in the Ableton Live loop selection region.
 
+You can download the latest version from the [release section](https://github.com/aptrn/CutMarker/releases).
 
 ## Dev Prerequisites
 
