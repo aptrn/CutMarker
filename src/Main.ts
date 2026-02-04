@@ -825,20 +825,56 @@ let deletePendingTimes: number[] = [];
 let deleteCurrentIndex = 0;
 let deleteSong: LiveAPI | null = null;
 let deleteTotal = 0;
+let deleteLoopStart = 0;
+let deleteLoopEnd = 0;
+let deleteIsLoopRegion = false;
+let deleteRetryCount = 0;
+const DELETE_MAX_RETRIES = 3;
 
 /**
  * Process the next cue point deletion (called via Task)
  */
 function processNextDeletion(): void {
   if (!deleteSong || deleteCurrentIndex >= deletePendingTimes.length) {
-    // Done deleting
-    post("Done. Deleted " + deleteTotal + " cue points.\n");
+    // Done with this pass
+    post("Pass complete. Deleted " + deleteTotal + " cue points.\n");
+
+    // If this was a loop region deletion, verify and retry if needed
+    if (deleteIsLoopRegion && deleteSong) {
+      const remainingCues = getAllCuePointTimes(deleteSong);
+      const stillInLoop = remainingCues.filter(
+        time => time >= deleteLoopStart && time <= deleteLoopEnd
+      );
+
+      if (stillInLoop.length > 0 && deleteRetryCount < DELETE_MAX_RETRIES) {
+        deleteRetryCount++;
+        post("Found " + stillInLoop.length + " markers still in loop region. Retrying (attempt " + deleteRetryCount + ")...\n");
+
+        // Set up another pass
+        deletePendingTimes = stillInLoop;
+        deleteCurrentIndex = 0;
+        deleteTotal = stillInLoop.length;
+
+        // Start another deletion pass
+        const retryTask = new Task(processNextDeletion);
+        retryTask.schedule(100);
+        return;
+      } else if (stillInLoop.length > 0) {
+        post("Warning: " + stillInLoop.length + " markers remain after " + DELETE_MAX_RETRIES + " attempts.\n");
+      } else {
+        post("Verified: All markers cleared from loop region.\n");
+      }
+    }
 
     // Clean up
     deletePendingTimes = [];
     deleteCurrentIndex = 0;
     deleteSong = null;
     deleteTotal = 0;
+    deleteIsLoopRegion = false;
+    deleteLoopStart = 0;
+    deleteLoopEnd = 0;
+    deleteRetryCount = 0;
     return;
   }
 
@@ -925,11 +961,15 @@ function clearloop(): void {
 
   post("Deleting " + cuesInLoop.length + " cue points in loop region...\n");
 
-  // Set up deferred deletion
+  // Set up deferred deletion with loop region tracking
   deletePendingTimes = cuesInLoop;
   deleteCurrentIndex = 0;
   deleteSong = song;
   deleteTotal = cuesInLoop.length;
+  deleteIsLoopRegion = true;
+  deleteLoopStart = loopStart;
+  deleteLoopEnd = loopEnd;
+  deleteRetryCount = 0;
 
   // Start deletion process
   const startTask = new Task(processNextDeletion);
