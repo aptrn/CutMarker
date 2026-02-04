@@ -388,6 +388,125 @@ let markerSong: LiveAPI | null = null;
 let existingCueTimes: number[] = [];
 let createStats = { created: 0, skipped: 0, existing: 0 };
 
+// Marker naming settings
+let markerPrefix = "";  // Prefix for marker names (e.g., "Cut" -> "Cut 1", "Cut 2")
+let markerNumberStart = 1;  // Starting number for markers
+
+/**
+ * Set the prefix for marker names
+ * Usage: setprefix Cut  (markers will be "Cut 1", "Cut 2", etc. - always starting from 1)
+ * Usage: setprefix      (markers will continue from existing numbers: "25", "26", etc.)
+ * Usage: setprefix bang (same as empty - for Max button connections)
+ */
+function setprefix(...args: string[]): void {
+  markerPrefix = args.join(" ").trim();
+
+  // Treat "bang" as empty (for Max button connections)
+  if (markerPrefix === "bang") {
+    markerPrefix = "";
+  }
+
+  if (markerPrefix) {
+    post("Marker prefix set to: \"" + markerPrefix + "\"\n");
+    post("Markers will be named: \"" + markerPrefix + " 1\", \"" + markerPrefix + " 2\", etc. (always from 1)\n");
+  } else {
+    post("Marker prefix cleared.\n");
+    post("Markers will continue from existing numbers (e.g., 25, 26, 27...)\n");
+  }
+}
+
+/**
+ * Find and return the cue point ID at a given position (within tolerance)
+ */
+function findCuePointAtPosition(song: LiveAPI, position: number, tolerance: number): number | null {
+  const cuePoints = song.get("cue_points");
+
+  if (!Array.isArray(cuePoints)) return null;
+
+  for (let i = 0; i < cuePoints.length; i++) {
+    const item = cuePoints[i];
+    if (item === "id" || item === "" || item === null || item === undefined) continue;
+
+    const numId = Number(item);
+    if (isNaN(numId) || numId <= 0) continue;
+
+    try {
+      const cue = new LiveAPI();
+      cue.id = numId;
+
+      if (cue.id && cue.id > 0) {
+        const timeResult = cue.get("time");
+        if (Array.isArray(timeResult) && timeResult.length > 0) {
+          const cueTime = Number(timeResult[0]);
+          if (!isNaN(cueTime) && Math.abs(cueTime - position) < tolerance) {
+            return numId;
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+  }
+  return null;
+}
+
+/**
+ * Set the name of a cue point by ID
+ */
+function setCuePointName(cueId: number, name: string): void {
+  try {
+    const cue = new LiveAPI();
+    cue.id = cueId;
+    if (cue.id && cue.id > 0) {
+      cue.set("name", name);
+    }
+  } catch (e) {
+    // Ignore errors
+  }
+}
+
+/**
+ * Get the highest existing marker number (for continuing numbering)
+ */
+function getHighestMarkerNumber(song: LiveAPI): number {
+  let highest = 0;
+  const cuePoints = song.get("cue_points");
+
+  if (!Array.isArray(cuePoints)) return highest;
+
+  for (let i = 0; i < cuePoints.length; i++) {
+    const item = cuePoints[i];
+    if (item === "id" || item === "" || item === null || item === undefined) continue;
+
+    const numId = Number(item);
+    if (isNaN(numId) || numId <= 0) continue;
+
+    try {
+      const cue = new LiveAPI();
+      cue.id = numId;
+
+      if (cue.id && cue.id > 0) {
+        const nameResult = cue.get("name");
+        if (Array.isArray(nameResult) && nameResult.length > 0) {
+          const name = String(nameResult[0]);
+          // Try to extract number from the name
+          // Match patterns like "Cut 5", "5", "Marker 10", etc.
+          const match = name.match(/(\d+)\s*$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > highest) {
+              highest = num;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore
+    }
+  }
+  return highest;
+}
+
 /**
  * Process the next marker in the queue (called via deferlow)
  */
@@ -431,18 +550,34 @@ function processNextMarker(): void {
     // Create the cue point
     markerSong.call("set_or_delete_cue");
 
-    post("Created marker #" + marker.index + " at " + marker.timecode +
-      " -> " + marker.position.toFixed(2) + " beats\n");
-    createStats.created++;
+    // Generate marker name
+    const markerNum = markerNumberStart + createStats.created;
+    const markerName = markerPrefix ? (markerPrefix + " " + markerNum) : String(markerNum);
 
-    // Track this position so we don't create duplicates
-    existingCueTimes.push(marker.position);
+    // Find the newly created cue point and set its name
+    // Small delay to ensure cue point is created
+    const nameTask = new Task(function () {
+      if (!markerSong) return;
 
-    currentMarkerIndex++;
+      const cueId = findCuePointAtPosition(markerSong, marker.position, 0.5);
+      if (cueId) {
+        setCuePointName(cueId, markerName);
+      }
 
-    // Schedule next marker with delay
-    const nextTask = new Task(processNextMarker);
-    nextTask.schedule(100); // 100ms delay between markers
+      post("Created marker \"" + markerName + "\" at " + marker.timecode +
+        " -> " + marker.position.toFixed(2) + " beats\n");
+      createStats.created++;
+
+      // Track this position so we don't create duplicates
+      existingCueTimes.push(marker.position);
+
+      currentMarkerIndex++;
+
+      // Schedule next marker with delay
+      const nextTask = new Task(processNextMarker);
+      nextTask.schedule(100); // 100ms delay between markers
+    });
+    nameTask.schedule(50); // Small delay to ensure cue point exists
   });
   createTask.schedule(50); // 50ms delay after setting time
 }
@@ -482,6 +617,18 @@ function processMarkersFromData(data: CutMarkerData): void {
   // Check existing cue points and get their times
   existingCueTimes = getAllCuePointTimes(song);
   post("Existing cue points: " + existingCueTimes.length + "\n");
+
+  // Determine starting number for markers
+  if (markerPrefix) {
+    // With a prefix, always start from 1
+    markerNumberStart = 1;
+    post("Using prefix: \"" + markerPrefix + "\" (starting from 1)\n");
+  } else {
+    // Without a prefix, continue from existing marker numbers
+    const highestNum = getHighestMarkerNumber(song);
+    markerNumberStart = highestNum + 1;
+    post("No prefix set - continuing numbering from: " + markerNumberStart + "\n");
+  }
 
   // Reset state
   pendingMarkers = [];
@@ -793,15 +940,16 @@ function clearloop(): void {
 (globalThis as any).showloopinfo = showloopinfo;
 (globalThis as any).clearmarkers = clearmarkers;
 (globalThis as any).clearloop = clearloop;
+(globalThis as any).setprefix = setprefix;
 
 // Startup message
 post("CutMarker loaded.\n");
 post("Usage:\n");
-post("  - 'showloopinfo' - show current loop region settings\n");
-post("  - 'clearmarkers' - delete ALL cue points\n");
+post("  - 'setprefix <name>' - set marker name prefix (e.g., 'setprefix Cut' -> 'Cut 1', 'Cut 2')\n");
+post("  - 'fromdict <dictname>' - create markers from a named Dict\n");
 post("  - 'clearloop' - delete cue points in loop region only\n");
-post("  - 'fromdict <dictname>' - read from a named Dict (most reliable)\n");
-post("  - 'importjson <filepath>' - load JSON via Dict\n");
+post("  - 'clearmarkers' - delete ALL cue points\n");
+post("  - 'showloopinfo' - show current loop region settings\n");
 
 // .ts files with this at the end become a script usable in a [js] or [jsui] object
 let module = {};
