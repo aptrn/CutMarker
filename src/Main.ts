@@ -328,25 +328,54 @@ function getCuePointCount(song: LiveAPI): number {
 }
 
 /**
- * Check if a cue point exists near a given position (within tolerance)
+ * Get all cue point times from the song
  */
-function cueExistsNear(song: LiveAPI, position: number, tolerance: number): boolean {
+function getAllCuePointTimes(song: LiveAPI): number[] {
+  const times: number[] = [];
   const cuePoints = song.get("cue_points");
-  if (!Array.isArray(cuePoints)) return false;
 
-  // cue_points returns ids, we need to check each one's time
-  for (const id of cuePoints) {
-    if (!id || id === "") continue;
+  if (!Array.isArray(cuePoints)) return times;
+
+  // cue_points returns "id X" pairs like ["id", "123", "id", "456", ...]
+  // We need to extract the numeric IDs
+  for (let i = 0; i < cuePoints.length; i++) {
+    const item = cuePoints[i];
+
+    // Skip "id" string markers
+    if (item === "id" || item === "" || item === null || item === undefined) continue;
+
+    // Try to get numeric ID
+    const numId = Number(item);
+    if (isNaN(numId) || numId <= 0) continue;
+
     try {
-      const cue = new LiveAPI("id " + id);
-      if (cue.id) {
-        const cueTime = getLiveValue(cue, "time");
-        if (Math.abs(cueTime - position) < tolerance) {
-          return true;
+      const cue = new LiveAPI();
+      cue.id = numId;
+
+      // Verify we have a valid object before getting time
+      if (cue.id && cue.id > 0) {
+        const timeResult = cue.get("time");
+        if (Array.isArray(timeResult) && timeResult.length > 0) {
+          const cueTime = Number(timeResult[0]);
+          if (!isNaN(cueTime)) {
+            times.push(cueTime);
+          }
         }
       }
     } catch (e) {
-      // Ignore errors checking individual cue points
+      // Silently ignore - invalid cue point
+    }
+  }
+  return times;
+}
+
+/**
+ * Check if a cue point exists near a given position (within tolerance)
+ */
+function cueExistsNear(existingTimes: number[], position: number, tolerance: number): boolean {
+  for (const time of existingTimes) {
+    if (Math.abs(time - position) < tolerance) {
+      return true;
     }
   }
   return false;
@@ -356,6 +385,7 @@ function cueExistsNear(song: LiveAPI, position: number, tolerance: number): bool
 let pendingMarkers: { position: number; index: number; timecode: string }[] = [];
 let currentMarkerIndex = 0;
 let markerSong: LiveAPI | null = null;
+let existingCueTimes: number[] = [];
 let createStats = { created: 0, skipped: 0, existing: 0 };
 
 /**
@@ -374,13 +404,14 @@ function processNextMarker(): void {
     pendingMarkers = [];
     currentMarkerIndex = 0;
     markerSong = null;
+    existingCueTimes = [];
     return;
   }
 
   const marker = pendingMarkers[currentMarkerIndex];
 
   // Check if a cue point already exists near this position
-  if (cueExistsNear(markerSong, marker.position, 0.1)) {
+  if (cueExistsNear(existingCueTimes, marker.position, 0.1)) {
     post("Marker #" + marker.index + " - cue already exists at " + marker.position.toFixed(2) + " beats\n");
     createStats.existing++;
     currentMarkerIndex++;
@@ -403,6 +434,9 @@ function processNextMarker(): void {
     post("Created marker #" + marker.index + " at " + marker.timecode +
       " -> " + marker.position.toFixed(2) + " beats\n");
     createStats.created++;
+
+    // Track this position so we don't create duplicates
+    existingCueTimes.push(marker.position);
 
     currentMarkerIndex++;
 
@@ -445,9 +479,9 @@ function processMarkersFromData(data: CutMarkerData): void {
   post("  (Loop start = bar " + Math.floor(loopStart / 4 + 1) + ")\n");
   post("Total markers in JSON: " + data.markers.length + "\n");
 
-  // Check existing cue points
-  const existingCues = getCuePointCount(song);
-  post("Existing cue points: " + existingCues + "\n");
+  // Check existing cue points and get their times
+  existingCueTimes = getAllCuePointTimes(song);
+  post("Existing cue points: " + existingCueTimes.length + "\n");
 
   // Reset state
   pendingMarkers = [];
@@ -639,6 +673,49 @@ function formatTime(seconds: number): string {
   return mins + ":" + secsStr;
 }
 
+// State for deferred deletion
+let deletePendingTimes: number[] = [];
+let deleteCurrentIndex = 0;
+let deleteSong: LiveAPI | null = null;
+let deleteTotal = 0;
+
+/**
+ * Process the next cue point deletion (called via Task)
+ */
+function processNextDeletion(): void {
+  if (!deleteSong || deleteCurrentIndex >= deletePendingTimes.length) {
+    // Done deleting
+    post("Done. Deleted " + deleteTotal + " cue points.\n");
+
+    // Clean up
+    deletePendingTimes = [];
+    deleteCurrentIndex = 0;
+    deleteSong = null;
+    deleteTotal = 0;
+    return;
+  }
+
+  const time = deletePendingTimes[deleteCurrentIndex];
+
+  // Set the song time
+  deleteSong.set("current_song_time", time);
+
+  // Small delay to ensure time is set, then delete cue
+  const deleteTask = new Task(function () {
+    if (!deleteSong) return;
+
+    // Toggle (delete) the cue point
+    deleteSong.call("set_or_delete_cue");
+
+    deleteCurrentIndex++;
+
+    // Schedule next deletion with delay
+    const nextTask = new Task(processNextDeletion);
+    nextTask.schedule(50); // 50ms delay between deletions
+  });
+  deleteTask.schedule(30); // 30ms delay after setting time
+}
+
 /**
  * Delete all existing cue points (useful for cleanup)
  */
@@ -650,41 +727,79 @@ function clearmarkers(): void {
     return;
   }
 
-  const cuePoints = song.get("cue_points");
-  if (!Array.isArray(cuePoints) || cuePoints.length === 0) {
+  // Get all cue point times
+  const cueTimes = getAllCuePointTimes(song);
+
+  if (cueTimes.length === 0) {
     post("No cue points to delete.\n");
     return;
   }
 
-  post("Deleting " + cuePoints.filter((x: any) => x && x !== "").length + " cue points...\n");
+  post("Deleting " + cueTimes.length + " cue points...\n");
 
-  // Jump to each cue point and toggle it off
-  for (const id of cuePoints) {
-    if (!id || id === "") continue;
-    try {
-      const cue = new LiveAPI("id " + id);
-      if (cue.id) {
-        const cueTime = getLiveValue(cue, "time");
-        song.set("current_song_time", cueTime);
-        song.call("set_or_delete_cue");
-      }
-    } catch (e) {
-      // Ignore errors
-    }
+  // Set up deferred deletion
+  deletePendingTimes = cueTimes;
+  deleteCurrentIndex = 0;
+  deleteSong = song;
+  deleteTotal = cueTimes.length;
+
+  // Start deletion process
+  const startTask = new Task(processNextDeletion);
+  startTask.schedule(50);
+}
+
+/**
+ * Delete cue points within the current loop region only
+ */
+function clearloop(): void {
+  const song = new LiveAPI("live_set");
+
+  if (!song.id) {
+    post("Error: Could not connect to Live Set\n");
+    return;
   }
 
-  post("Done. Cue points cleared.\n");
+  const loopStart = getLiveValue(song, "loop_start");
+  const loopLength = getLiveValue(song, "loop_length");
+  const loopEnd = loopStart + loopLength;
+
+  post("Clearing markers in loop region: " + loopStart.toFixed(2) + " - " + loopEnd.toFixed(2) + " beats\n");
+
+  // Get all cue point times
+  const cueTimes = getAllCuePointTimes(song);
+
+  // Filter to only those in the loop region
+  const cuesInLoop = cueTimes.filter(time => time >= loopStart && time <= loopEnd);
+
+  if (cuesInLoop.length === 0) {
+    post("No cue points in loop region.\n");
+    return;
+  }
+
+  post("Deleting " + cuesInLoop.length + " cue points in loop region...\n");
+
+  // Set up deferred deletion
+  deletePendingTimes = cuesInLoop;
+  deleteCurrentIndex = 0;
+  deleteSong = song;
+  deleteTotal = cuesInLoop.length;
+
+  // Start deletion process
+  const startTask = new Task(processNextDeletion);
+  startTask.schedule(50);
 }
 
 // Expose additional functions
 (globalThis as any).showloopinfo = showloopinfo;
 (globalThis as any).clearmarkers = clearmarkers;
+(globalThis as any).clearloop = clearloop;
 
 // Startup message
 post("CutMarker loaded.\n");
 post("Usage:\n");
 post("  - 'showloopinfo' - show current loop region settings\n");
-post("  - 'clearmarkers' - delete all existing cue points\n");
+post("  - 'clearmarkers' - delete ALL cue points\n");
+post("  - 'clearloop' - delete cue points in loop region only\n");
 post("  - 'fromdict <dictname>' - read from a named Dict (most reliable)\n");
 post("  - 'importjson <filepath>' - load JSON via Dict\n");
 
