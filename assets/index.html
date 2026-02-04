@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Cut Marker</title>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface-hover: #252525;
+      --border: #333;
+      --text: #e0e0e0;
+      --text-muted: #888;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .section-header .card-title {
+      margin-bottom: 0;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .inline-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .input-sm {
+      width: 70px !important;
+      padding: 0.375rem 0.5rem !important;
+      font-size: 0.8125rem !important;
+      text-align: center;
+    }
+
+    .btn-sm {
+      padding: 0.5rem 1rem;
+      font-size: 0.8125rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .drop-zone-icon {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      opacity: 0.5;
+    }
+
+    .drop-zone-text {
+      color: var(--text-muted);
+    }
+
+    .drop-zone-text strong {
+      color: var(--accent);
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    .video-container {
+      display: none;
+    }
+
+    .video-container.visible {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .video-container video {
+      flex: 1;
+      min-height: 200px;
+      object-fit: contain;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 8px;
+      background: #000;
+      display: block;
+    }
+
+    .video-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .info-item {
+      text-align: center;
+    }
+
+    .info-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .info-value {
+      font-size: 1.125rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fps-value {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+
+    .fps-input {
+      width: 60px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.125rem 0.375rem;
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 500;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fps-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .controls-inline {
+      margin-bottom: 0;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    label {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    input[type="number"], input[type="range"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.625rem 0.875rem;
+      color: var(--text);
+      font-size: 0.9375rem;
+      width: 100%;
+    }
+
+    input[type="range"] {
+      padding: 0.5rem 0;
+      cursor: pointer;
+    }
+
+    .range-value {
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .slider-with-input {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .slider-with-input input[type="range"] {
+      flex: 1;
+    }
+
+    .slider-with-input input[type="number"] {
+      width: 70px;
+      text-align: center;
+      padding: 0.5rem;
+    }
+
+    /* Hide number input spinners */
+    .slider-with-input input[type="number"]::-webkit-outer-spin-button,
+    .slider-with-input input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .slider-with-input input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: white;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .progress-container {
+      display: none;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .progress-container.visible {
+      display: block;
+    }
+
+    .progress-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.1s;
+    }
+
+    .progress-text {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+
+    .filter-controls {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+
+    .filter-controls .control-group {
+      margin-bottom: 0;
+    }
+
+    .filter-controls .slider-with-input {
+      gap: 0.5rem;
+    }
+
+    .filter-controls .slider-with-input input[type="number"] {
+      width: 55px;
+    }
+
+    .filter-hint {
+      margin-top: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      min-height: 1rem;
+    }
+
+    input[type="range"] {
+      cursor: pointer;
+    }
+
+    .slider-hint {
+      font-size: 0.6875rem;
+      color: var(--text-muted);
+      opacity: 0.6;
+      margin-top: 0.25rem;
+    }
+
+    .markers-count {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .markers-section .section-header {
+      margin-bottom: 0.75rem;
+    }
+
+    .markers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .marker-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.875rem 1rem;
+      background: var(--bg);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .marker-item:hover {
+      background: var(--surface-hover);
+    }
+
+    .marker-item.disabled {
+      opacity: 0.4;
+    }
+
+    .marker-checkbox {
+      width: 1.25rem;
+      height: 1.25rem;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .marker-index {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      min-width: 2.5rem;
+    }
+
+    .marker-timecode {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.9375rem;
+      flex: 1;
+    }
+
+    .marker-frames {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+
+    .marker-confidence {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      background: var(--surface);
+    }
+
+    .marker-confidence.high {
+      color: var(--success);
+    }
+
+    .marker-confidence.medium {
+      color: #f59e0b;
+    }
+
+    .marker-confidence.low {
+      color: var(--danger);
+    }
+
+    .marker-delete {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0.25rem;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .marker-delete:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+
+    .json-preview {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 1rem;
+      max-height: 300px;
+      overflow: auto;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .hidden-canvas {
+      display: none;
+    }
+
+    /* Top row: Video + Markers side by side */
+    .top-row {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .video-card {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .markers-panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .filter-section {
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-section .section-header {
+      margin-bottom: 0.75rem;
+    }
+
+    .markers-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .markers-list {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 100px;
+    }
+
+    .empty-state {
+      color: var(--text-muted);
+      text-align: center;
+      padding: 2rem 1rem;
+      font-size: 0.875rem;
+    }
+
+    .results-section {
+      display: none;
+    }
+
+    .results-section.visible {
+      display: block;
+    }
+
+    /* Desktop two-column layout */
+    @media (min-width: 1024px) {
+      .container {
+        max-width: 1600px;
+      }
+
+      .top-row {
+        flex-direction: row;
+        align-items: stretch;
+      }
+
+      /* When video is loaded, use flex height */
+      .top-row.has-video {
+        height: calc(100vh - 350px);
+        min-height: 350px;
+        max-height: 600px;
+      }
+
+      .video-card {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .markers-panel {
+        width: 420px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .markers-section {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .markers-list {
+        max-height: none;
+      }
+    }
+
+    @media (min-width: 1400px) {
+      .markers-panel {
+        width: 480px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 1rem;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .markers-header {
+        flex-direction: column;
+        gap: 0.75rem;
+        align-items: flex-start;
+      }
+
+      .marker-item {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Video Cut Marker</h1>
+      <p class="subtitle">Detect scene cuts and export timestamps</p>
+    </header>
+
+    <!-- Top Row: Video + Markers side by side -->
+    <div class="top-row">
+      <!-- Video -->
+      <div class="card video-card">
+        <div class="card-title">Video</div>
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-zone-icon">🎬</div>
+          <p class="drop-zone-text">
+            Drag & drop a video file or <strong>click to browse</strong>
+          </p>
+          <input type="file" id="fileInput" accept="video/*">
+        </div>
+        <div class="video-container" id="videoContainer">
+          <video id="video" controls></video>
+          <div class="video-info" id="videoInfo"></div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Filter + Markers -->
+      <div class="card markers-panel" id="markersPanel">
+        <!-- Filter Controls -->
+        <div class="filter-section" id="filterSection">
+          <div class="section-header">
+            <div class="card-title">Filter Results</div>
+            <button class="btn btn-secondary btn-sm" id="applyFilterBtn">Apply Filter</button>
+          </div>
+          <div class="filter-controls">
+            <div class="control-group" style="flex: 1;">
+              <label for="filterMin">Min</label>
+              <div class="slider-with-input">
+                <input type="range" id="filterMin" min="1" max="100" value="5" data-default="5">
+                <input type="number" id="filterMinNum" min="1" max="100" value="5" data-default="5">
+              </div>
+            </div>
+            <div class="control-group" style="flex: 1;">
+              <label for="filterMax">Max</label>
+              <div class="slider-with-input">
+                <input type="range" id="filterMax" min="1" max="100" value="100" data-default="100">
+                <input type="number" id="filterMaxNum" min="1" max="100" value="100" data-default="100">
+              </div>
+            </div>
+          </div>
+          <p class="filter-hint" id="filterHint"></p>
+        </div>
+
+        <!-- Markers List -->
+        <div class="markers-section" id="markersSection">
+          <div class="section-header">
+            <div class="card-title">Detected Cuts</div>
+            <div class="header-right">
+              <label for="previewOffset" class="inline-label">Offset</label>
+              <input type="number" id="previewOffset" value="200" min="0" step="50" data-default="200" class="input-sm">
+              <span class="markers-count" id="markersCount">0 markers</span>
+            </div>
+          </div>
+          <div class="markers-list" id="markersList">
+            <p class="empty-state">Load a video and process it to detect cuts</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detection Settings (full width) -->
+    <div class="card">
+      <div class="section-header" style="margin-bottom: 1rem;">
+        <div class="card-title">Detection Settings</div>
+        <div class="header-right">
+          <button class="btn btn-secondary" id="cancelBtn" style="display: none;">Cancel</button>
+          <button class="btn btn-primary" id="processBtn" disabled>Process Video</button>
+        </div>
+      </div>
+      <div class="controls controls-inline">
+        <div class="control-group">
+          <label for="minThreshold">Minimum Threshold</label>
+          <div class="slider-with-input">
+            <input type="range" id="minThreshold" min="1" max="50" value="5" data-default="5">
+            <input type="number" id="minThresholdNum" min="1" max="50" value="5" data-default="5">
+          </div>
+        </div>
+        <div class="control-group">
+          <label for="maxThreshold">Maximum Threshold</label>
+          <div class="slider-with-input">
+            <input type="range" id="maxThreshold" min="1" max="100" value="50" data-default="50">
+            <input type="number" id="maxThresholdNum" min="1" max="100" value="50" data-default="50">
+          </div>
+        </div>
+        <div class="control-group">
+          <label for="minTime">Retrigger Time (ms)</label>
+          <input type="number" id="minTime" value="500" min="0" step="100" data-default="500">
+        </div>
+      </div>
+      <div class="progress-container" id="progressContainer">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p class="progress-text" id="progressText">Processing...</p>
+      </div>
+    </div>
+
+    <!-- Export (full width) -->
+    <div class="card results-section" id="exportSection">
+      <div class="card-title">Export</div>
+      <div class="btn-group" style="margin-bottom: 1rem;">
+        <button class="btn btn-primary" id="exportBtn">
+          Download JSON
+        </button>
+        <button class="btn btn-secondary" id="copyBtn">
+          Copy to Clipboard
+        </button>
+      </div>
+      <div class="json-preview" id="jsonPreview"></div>
+    </div>
+  </div>
+
+  <canvas class="hidden-canvas" id="canvas1"></canvas>
+  <canvas class="hidden-canvas" id="canvas2"></canvas>
+
+  <script>
+    // State
+    let videoFile = null;
+    let videoData = null;
+    let markers = [];
+    let isProcessing = false;
+    let cancelProcessing = false;
+
+    // Elements
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const video = document.getElementById('video');
+    const videoContainer = document.getElementById('videoContainer');
+    const videoInfo = document.getElementById('videoInfo');
+    const minThreshold = document.getElementById('minThreshold');
+    const minThresholdNum = document.getElementById('minThresholdNum');
+    const maxThreshold = document.getElementById('maxThreshold');
+    const maxThresholdNum = document.getElementById('maxThresholdNum');
+    const minTime = document.getElementById('minTime');
+    const processBtn = document.getElementById('processBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const container = document.querySelector('.container');
+    const previewOffset = document.getElementById('previewOffset');
+    const exportSection = document.getElementById('exportSection');
+    const filterMin = document.getElementById('filterMin');
+    const filterMinNum = document.getElementById('filterMinNum');
+    const filterMax = document.getElementById('filterMax');
+    const filterMaxNum = document.getElementById('filterMaxNum');
+    const applyFilterBtn = document.getElementById('applyFilterBtn');
+    const filterHint = document.getElementById('filterHint');
+    const markersSection = document.getElementById('markersSection');
+    const markersList = document.getElementById('markersList');
+    const markersCount = document.getElementById('markersCount');
+    const exportBtn = document.getElementById('exportBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const jsonPreview = document.getElementById('jsonPreview');
+    const canvas1 = document.getElementById('canvas1');
+    const canvas2 = document.getElementById('canvas2');
+    const ctx1 = canvas1.getContext('2d', { willReadFrequently: true });
+    const ctx2 = canvas2.getContext('2d', { willReadFrequently: true });
+
+    // All markers (unfiltered)
+    let allMarkers = [];
+
+    // File handling
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('video/')) {
+        loadVideo(file);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) {
+        loadVideo(e.target.files[0]);
+      }
+    });
+
+    // Sync slider and number input pairs
+    function syncInputs(slider, numInput, onChange) {
+      slider.addEventListener('input', () => {
+        numInput.value = slider.value;
+        if (onChange) onChange();
+      });
+      numInput.addEventListener('input', () => {
+        const val = Math.max(slider.min, Math.min(slider.max, numInput.value || slider.min));
+        slider.value = val;
+        numInput.value = val;
+        if (onChange) onChange();
+      });
+    }
+
+    syncInputs(minThreshold, minThresholdNum);
+    syncInputs(maxThreshold, maxThresholdNum);
+    syncInputs(filterMin, filterMinNum, updateFilterHint);
+    syncInputs(filterMax, filterMaxNum, updateFilterHint);
+
+    // Double-click to reset sliders/inputs to default
+    document.querySelectorAll('input[data-default]').forEach(input => {
+      input.addEventListener('dblclick', () => {
+        const defaultVal = input.dataset.default;
+        if (defaultVal !== undefined) {
+          input.value = defaultVal;
+          input.dispatchEvent(new Event('input'));
+        }
+      });
+    });
+
+    // Filter functionality
+    function updateFilterHint() {
+      if (markers.length === 0) return;
+      const minVal = parseInt(filterMin.value) / 100;
+      const maxVal = parseInt(filterMax.value) / 100;
+      const wouldEnable = markers.filter(m => m.confidence >= minVal && m.confidence <= maxVal).length;
+      filterHint.textContent = `${wouldEnable} of ${markers.length} cuts would be enabled`;
+    }
+
+    applyFilterBtn.addEventListener('click', () => {
+      const minVal = parseInt(filterMin.value) / 100;
+      const maxVal = parseInt(filterMax.value) / 100;
+      
+      // Only untick/tick markers, don't remove them
+      markers.forEach(m => {
+        m.enabled = m.confidence >= minVal && m.confidence <= maxVal;
+      });
+      
+      renderMarkers();
+      updateExport();
+      
+      const enabledCount = markers.filter(m => m.enabled).length;
+      filterHint.textContent = `Filter applied: ${enabledCount} of ${markers.length} cuts enabled`;
+    });
+
+    // Load video
+    function loadVideo(file) {
+      videoFile = file;
+      video.src = URL.createObjectURL(file);
+      dropZone.style.display = 'none';
+      videoContainer.classList.add('visible');
+      document.querySelector('.top-row').classList.add('has-video');
+      
+      video.addEventListener('loadedmetadata', () => {
+        const fps = detectFrameRate(video);
+        const duration = video.duration;
+        const totalFrames = Math.floor(duration * fps);
+        
+        videoData = {
+          filename: file.name,
+          frameRate: fps,
+          duration: {
+            milliseconds: Math.round(duration * 1000),
+            frames: totalFrames,
+            timecode: formatTimecode(duration, fps)
+          }
+        };
+        
+        videoInfo.innerHTML = `
+          <div class="info-item">
+            <div class="info-label">Duration</div>
+            <div class="info-value" id="durationDisplay">${formatTimecode(duration, fps)}</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Frame Rate</div>
+            <div class="info-value fps-value"><input type="number" id="fpsInput" value="${fps}" min="1" max="120" step="0.001" class="fps-input"><span>fps</span></div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Total Frames</div>
+            <div class="info-value" id="framesDisplay">${totalFrames.toLocaleString()}</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Resolution</div>
+            <div class="info-value">${video.videoWidth}×${video.videoHeight}</div>
+          </div>
+        `;
+        
+        // Allow user to edit frame rate
+        document.getElementById('fpsInput').addEventListener('change', (e) => {
+          const newFps = parseFloat(e.target.value) || 30;
+          updateFrameRate(newFps);
+        });
+        
+        processBtn.disabled = false;
+      }, { once: true });
+    }
+
+    // Detect frame rate (approximation)
+    function detectFrameRate(video) {
+      // Common frame rates
+      const commonRates = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
+      
+      // Try to get from video if available
+      if (video.webkitVideoDecodedByteCount !== undefined) {
+        // Chrome-specific, but not reliable for FPS
+      }
+      
+      // Default to 30 fps, user can adjust if needed
+      return 30;
+    }
+
+    // Format timecode (HH:MM:SS:FF)
+    function formatTimecode(seconds, fps) {
+      const totalFrames = Math.floor(seconds * fps);
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      const frames = totalFrames % Math.round(fps);
+      
+      return [
+        hours.toString().padStart(2, '0'),
+        minutes.toString().padStart(2, '0'),
+        secs.toString().padStart(2, '0'),
+        frames.toString().padStart(2, '0')
+      ].join(':');
+    }
+
+    // Update frame rate and recalculate everything
+    function updateFrameRate(newFps) {
+      if (!videoData) return;
+      
+      const duration = video.duration;
+      videoData.frameRate = newFps;
+      videoData.duration.frames = Math.floor(duration * newFps);
+      videoData.duration.timecode = formatTimecode(duration, newFps);
+      
+      // Update video info display
+      const durationDisplay = document.getElementById('durationDisplay');
+      const framesDisplay = document.getElementById('framesDisplay');
+      if (durationDisplay) durationDisplay.textContent = videoData.duration.timecode;
+      if (framesDisplay) framesDisplay.textContent = videoData.duration.frames.toLocaleString();
+      
+      // Recalculate all marker frames and timecodes based on new FPS
+      allMarkers.forEach(m => {
+        m.frame = Math.floor(m.milliseconds / 1000 * newFps);
+        m.timecode = formatTimecode(m.milliseconds / 1000, newFps);
+      });
+      
+      markers.forEach(m => {
+        m.frame = Math.floor(m.milliseconds / 1000 * newFps);
+        m.timecode = formatTimecode(m.milliseconds / 1000, newFps);
+      });
+      
+      // Re-render markers and export if we have results
+      if (markers.length > 0) {
+        renderMarkers();
+        updateExport();
+      }
+    }
+
+    // Process video
+    processBtn.addEventListener('click', startProcessing);
+    cancelBtn.addEventListener('click', () => {
+      cancelProcessing = true;
+    });
+
+    async function startProcessing() {
+      if (isProcessing) return;
+      
+      isProcessing = true;
+      cancelProcessing = false;
+      markers = [];
+      allMarkers = [];
+      
+      processBtn.disabled = true;
+      cancelBtn.style.display = 'inline-flex';
+      progressContainer.classList.add('visible');
+      exportSection.classList.remove('visible');
+      
+      const minThresholdVal = parseInt(minThreshold.value) / 100;
+      const maxThresholdVal = parseInt(maxThreshold.value) / 100;
+      const minTimeVal = parseInt(minTime.value);
+      
+      const fps = videoData.frameRate;
+      const duration = video.duration;
+      const totalFrames = Math.floor(duration * fps);
+      
+      // Set canvas size (downscaled for performance)
+      const scale = Math.min(1, 320 / video.videoWidth);
+      const width = Math.floor(video.videoWidth * scale);
+      const height = Math.floor(video.videoHeight * scale);
+      canvas1.width = width;
+      canvas1.height = height;
+      canvas2.width = width;
+      canvas2.height = height;
+      
+      let lastCutTime = -minTimeVal;
+      let prevImageData = null;
+      let currentCanvas = 1;
+      
+      // Spike detection: track recent differences to find sudden jumps
+      const recentDiffs = [];
+      const windowSize = Math.round(fps * 2); // 2 seconds of context
+      
+      for (let frame = 0; frame < totalFrames; frame++) {
+        if (cancelProcessing) break;
+        
+        const time = frame / fps;
+        
+        // Update progress
+        const progress = (frame / totalFrames) * 100;
+        progressFill.style.width = `${progress}%`;
+        progressText.textContent = `Processing: ${Math.round(progress)}% (${allMarkers.length} cuts found)`;
+        
+        // Seek to frame
+        video.currentTime = time;
+        await new Promise(resolve => {
+          video.addEventListener('seeked', resolve, { once: true });
+        });
+        
+        // Draw frame
+        const ctx = currentCanvas === 1 ? ctx1 : ctx2;
+        ctx.drawImage(video, 0, 0, width, height);
+        const imageData = ctx.getImageData(0, 0, width, height);
+        
+        if (prevImageData) {
+          const diff = calculateFrameDifference(prevImageData, imageData);
+          const timeSinceLastCut = (time * 1000) - lastCutTime;
+          
+          // Calculate local average and detect spikes
+          recentDiffs.push(diff);
+          if (recentDiffs.length > windowSize) {
+            recentDiffs.shift();
+          }
+          
+          // Calculate adaptive threshold based on local context
+          let localAvg = 0;
+          let localMax = 0;
+          for (const d of recentDiffs) {
+            localAvg += d;
+            if (d > localMax) localMax = d;
+          }
+          localAvg = localAvg / recentDiffs.length;
+          
+          // A cut is detected if:
+          // 1. Absolute difference is within user's min/max range, OR
+          // 2. Difference is significantly above local average (spike detection)
+          const isAbsoluteMatch = diff >= minThresholdVal && diff <= maxThresholdVal;
+          const spikeRatio = localAvg > 0.001 ? diff / localAvg : 0;
+          const isSpike = spikeRatio > 3 && diff > minThresholdVal * 0.5; // 3x above local avg
+          
+          if ((isAbsoluteMatch || isSpike) && timeSinceLastCut >= minTimeVal) {
+            allMarkers.push({
+              index: allMarkers.length + 1,
+              frame: frame,
+              milliseconds: Math.round(time * 1000),
+              timecode: formatTimecode(time, fps),
+              confidence: diff,
+              spikeRatio: spikeRatio,
+              enabled: true
+            });
+            lastCutTime = time * 1000;
+            
+            // Reset recent diffs after a cut to avoid chaining
+            recentDiffs.length = 0;
+          }
+        }
+        
+        prevImageData = imageData;
+        currentCanvas = currentCanvas === 1 ? 2 : 1;
+        
+        // Yield to UI
+        if (frame % 30 === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+      
+      // Done
+      isProcessing = false;
+      processBtn.disabled = false;
+      cancelBtn.style.display = 'none';
+      progressContainer.classList.remove('visible');
+      
+      if (!cancelProcessing && allMarkers.length > 0) {
+        // Initialize filter sliders based on detected range
+        const minConf = Math.min(...allMarkers.map(m => m.confidence));
+        const maxConf = Math.max(...allMarkers.map(m => m.confidence));
+        
+        const minVal = Math.round(minConf * 100);
+        const maxVal = Math.round(maxConf * 100);
+        
+        filterMin.value = minVal;
+        filterMin.dataset.default = minVal;
+        filterMinNum.value = minVal;
+        filterMinNum.dataset.default = minVal;
+        
+        filterMax.value = maxVal;
+        filterMax.dataset.default = maxVal;
+        filterMaxNum.value = maxVal;
+        filterMaxNum.dataset.default = maxVal;
+        
+        // Copy all markers to working markers
+        markers = allMarkers.map(m => ({ ...m }));
+        
+        // Show export section
+        exportSection.classList.add('visible');
+        
+        updateFilterHint();
+        renderMarkers();
+        updateExport();
+      } else if (!cancelProcessing) {
+        filterHint.textContent = 'No cuts detected. Try lowering the minimum threshold.';
+      }
+    }
+
+    // Calculate frame difference using multiple methods
+    function calculateFrameDifference(img1, img2) {
+      const data1 = img1.data;
+      const data2 = img2.data;
+      
+      // Method 1: Histogram comparison (robust to small movements)
+      const hist1 = computeHistogram(data1);
+      const hist2 = computeHistogram(data2);
+      const histDiff = compareHistograms(hist1, hist2);
+      
+      // Method 2: Pixel difference (catches hard cuts)
+      let pixelDiff = 0;
+      let edgeDiff = 0;
+      const width = img1.width;
+      const height = img1.height;
+      
+      for (let i = 0; i < data1.length; i += 4) {
+        // Luminance for each pixel
+        const lum1 = 0.299 * data1[i] + 0.587 * data1[i + 1] + 0.114 * data1[i + 2];
+        const lum2 = 0.299 * data2[i] + 0.587 * data2[i + 1] + 0.114 * data2[i + 2];
+        pixelDiff += Math.abs(lum1 - lum2);
+      }
+      pixelDiff = pixelDiff / (data1.length / 4) / 255;
+      
+      // Method 3: Edge-based difference (robust to lighting changes)
+      const edges1 = computeEdges(data1, width, height);
+      const edges2 = computeEdges(data2, width, height);
+      for (let i = 0; i < edges1.length; i++) {
+        edgeDiff += Math.abs(edges1[i] - edges2[i]);
+      }
+      edgeDiff = edgeDiff / edges1.length / 255;
+      
+      // Combine methods with weights
+      // Histogram is most robust, pixel catches hard cuts, edge catches structural changes
+      const combined = (histDiff * 0.5) + (pixelDiff * 0.3) + (edgeDiff * 0.2);
+      
+      return combined;
+    }
+    
+    // Compute color histogram (64 bins per channel = 192 total)
+    function computeHistogram(data) {
+      const bins = 64;
+      const hist = new Float32Array(bins * 3);
+      const binSize = 256 / bins;
+      let pixelCount = 0;
+      
+      for (let i = 0; i < data.length; i += 16) { // Sample every 4th pixel
+        hist[Math.floor(data[i] / binSize)]++;
+        hist[bins + Math.floor(data[i + 1] / binSize)]++;
+        hist[bins * 2 + Math.floor(data[i + 2] / binSize)]++;
+        pixelCount++;
+      }
+      
+      // Normalize
+      for (let i = 0; i < hist.length; i++) {
+        hist[i] /= pixelCount;
+      }
+      
+      return hist;
+    }
+    
+    // Compare histograms using chi-squared distance
+    function compareHistograms(h1, h2) {
+      let diff = 0;
+      for (let i = 0; i < h1.length; i++) {
+        const sum = h1[i] + h2[i];
+        if (sum > 0) {
+          diff += ((h1[i] - h2[i]) ** 2) / sum;
+        }
+      }
+      // Normalize to 0-1 range (chi-squared can exceed 1)
+      return Math.min(1, diff / 2);
+    }
+    
+    // Compute edge magnitude using Sobel-like operator
+    function computeEdges(data, width, height) {
+      const edges = new Float32Array(width * height);
+      
+      for (let y = 1; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+          const idx = (y * width + x) * 4;
+          
+          // Get luminance of surrounding pixels
+          const getL = (ox, oy) => {
+            const i = ((y + oy) * width + (x + ox)) * 4;
+            return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          };
+          
+          // Sobel operators
+          const gx = -getL(-1, -1) + getL(1, -1) - 2 * getL(-1, 0) + 2 * getL(1, 0) - getL(-1, 1) + getL(1, 1);
+          const gy = -getL(-1, -1) - 2 * getL(0, -1) - getL(1, -1) + getL(-1, 1) + 2 * getL(0, 1) + getL(1, 1);
+          
+          edges[y * width + x] = Math.sqrt(gx * gx + gy * gy);
+        }
+      }
+      
+      return edges;
+    }
+
+    // Render markers
+    function renderMarkers() {
+      const enabledCount = markers.filter(m => m.enabled).length;
+      markersCount.textContent = `${enabledCount} of ${markers.length} markers`;
+      
+      if (markers.length === 0) {
+        markersList.innerHTML = '<p class="empty-state">No cuts detected</p>';
+        return;
+      }
+      
+      markersList.innerHTML = markers.map((marker, i) => `
+        <div class="marker-item ${marker.enabled ? '' : 'disabled'}" data-index="${i}">
+          <input type="checkbox" class="marker-checkbox" ${marker.enabled ? 'checked' : ''}>
+          <span class="marker-index">#${marker.index}</span>
+          <span class="marker-timecode">${marker.timecode}</span>
+          <span class="marker-frames">${marker.frame.toLocaleString()} frames</span>
+          <span class="marker-confidence ${getConfidenceClass(marker.confidence)}" title="Diff: ${(marker.confidence * 100).toFixed(1)}%${marker.spikeRatio ? ', Spike: ' + marker.spikeRatio.toFixed(1) + 'x' : ''}">${(marker.confidence * 100).toFixed(1)}%${marker.spikeRatio > 3 ? ' ⚡' : ''}</span>
+          <button class="marker-delete" title="Delete marker">✕</button>
+        </div>
+      `).join('');
+      
+      // Event listeners
+      markersList.querySelectorAll('.marker-item').forEach((item, i) => {
+        item.addEventListener('click', (e) => {
+          if (e.target.classList.contains('marker-checkbox') || e.target.classList.contains('marker-delete')) return;
+          const offset = parseInt(previewOffset.value) || 200;
+          const targetTime = Math.max(0, (markers[i].milliseconds - offset) / 1000);
+          video.currentTime = targetTime;
+        });
+        
+        item.querySelector('.marker-checkbox').addEventListener('change', (e) => {
+          markers[i].enabled = e.target.checked;
+          item.classList.toggle('disabled', !e.target.checked);
+          updateExport();
+          const enabledCount = markers.filter(m => m.enabled).length;
+          markersCount.textContent = `${enabledCount} of ${markers.length} markers`;
+        });
+        
+        item.querySelector('.marker-delete').addEventListener('click', () => {
+          markers.splice(i, 1);
+          // Re-index
+          markers.forEach((m, j) => m.index = j + 1);
+          renderMarkers();
+          updateExport();
+        });
+      });
+    }
+
+    function getConfidenceClass(conf) {
+      if (conf > 0.3) return 'high';
+      if (conf > 0.15) return 'medium';
+      return 'low';
+    }
+
+    // Export
+    function updateExport() {
+      const exportData = {
+        video: {
+          filename: videoData.filename,
+          frameRate: videoData.frameRate,
+          duration: videoData.duration
+        },
+        markers: markers.filter(m => m.enabled).map(m => ({
+          index: m.index,
+          frame: m.frame,
+          milliseconds: m.milliseconds,
+          timecode: m.timecode
+        }))
+      };
+      
+      jsonPreview.textContent = JSON.stringify(exportData, null, 2);
+    }
+
+    exportBtn.addEventListener('click', () => {
+      const data = jsonPreview.textContent;
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${videoData.filename.replace(/\.[^/.]+$/, '')}_cuts.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(jsonPreview.textContent);
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 2000);
+    });
+  </script>
+</body>
+</html>

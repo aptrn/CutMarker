@@ -6,9 +6,8 @@ outlets = 1;
 autowatch = 1;
 
 function bang() {
-  let test = new not251.intervalVector([2], 12, 12);
-  let chain = new Chain(test);
-  post("It works! " + test.modulo + "\n");
+
+  post("It works!");
 }
 
 bang();
